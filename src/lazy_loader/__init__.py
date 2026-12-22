@@ -372,17 +372,16 @@ def attach_stub(package_name: str, filename: str):
                 raise ValueError(
                     "Only within-module imports are supported (`from .* import`)"
                 )
+            aliases = [alias.name for alias in node.names]
+            if "*" in aliases:
+                raise ValueError(
+                    "lazy stub loader does not support star import "
+                    f"`{ast.unparse(node)}`"
+                )
             if node.module:
-                attrs: list = self._submod_attrs.setdefault(node.module, [])
-                aliases = [alias.name for alias in node.names]
-                if "*" in aliases:
-                    raise ValueError(
-                        "lazy stub loader does not support star import "
-                        f"`from {node.module} import *`"
-                    )
-                attrs.extend(aliases)
+                self._submod_attrs.setdefault(node.module, []).extend(aliases)
             else:
-                self._submodules.update(alias.name for alias in node.names)
+                self._submodules.update(aliases)
 
     stubfile = (
         filename if filename.endswith("i") else f"{os.path.splitext(filename)[0]}.pyi"

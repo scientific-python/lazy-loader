@@ -1,5 +1,6 @@
 import importlib
 import os
+import re
 import subprocess
 import sys
 import types
@@ -53,6 +54,41 @@ def test_lazy_import_subpackages():
     assert isinstance(hp, importlib.util._LazyModule)
     assert "html.parser" in sys.modules
     assert sys.modules["html.parser"] == hp
+
+
+@pytest.mark.parametrize(
+    ("module_name", "missing_name"),
+    [
+        ("lazy_loader_missing_parent.child.grandchild", "lazy_loader_missing_parent"),
+        ("math.lazy_loader_missing_child", "math.lazy_loader_missing_child"),
+        ("html.lazy_loader_missing_child", "html.lazy_loader_missing_child"),
+    ],
+)
+def test_lazy_import_missing_subpackage(module_name, missing_name):
+    proxy = lazy.load(module_name, suppress_warning=True)
+
+    assert module_name not in sys.modules
+    with pytest.raises(ModuleNotFoundError, match=re.escape(missing_name)):
+        proxy.attribute
+
+
+def test_lazy_import_missing_parent_eager():
+    with pytest.raises(ModuleNotFoundError, match="lazy_loader_missing_parent"):
+        lazy.load(
+            "lazy_loader_missing_parent.child",
+            error_on_import=True,
+            suppress_warning=True,
+        )
+
+
+def test_lazy_import_unrelated_parent_error(tmp_path, monkeypatch):
+    package = tmp_path / "lazy_loader_broken_parent"
+    package.mkdir()
+    (package / "__init__.py").write_text("import lazy_loader_unrelated_dependency\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    with pytest.raises(ModuleNotFoundError, match="lazy_loader_unrelated_dependency"):
+        lazy.load("lazy_loader_broken_parent.child", suppress_warning=True)
 
 
 def test_lazy_import_impact_on_sys_modules():

@@ -391,8 +391,9 @@ def attach_stub(package_name: str, filename: str):
     if not os.path.exists(stubfile):
         raise ValueError(f"Cannot load imports from non-existent stub {stubfile!r}")
 
-    with open(stubfile) as f:
-        stub_node = ast.parse(f.read())
+    # The parser handles Python source encoding declarations and the UTF-8 BOM.
+    with open(stubfile, "rb") as f:
+        stub_node = ast.parse(f.read(), filename=stubfile)
 
     visitor = _StubVisitor()
     visitor.visit(stub_node)

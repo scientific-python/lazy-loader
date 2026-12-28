@@ -235,10 +235,15 @@ def test_stub_loading_errors(tmp_path):
     with pytest.raises(ValueError, match="Cannot load imports from non-existent stub"):
         lazy.attach_stub("name", "not a file")
 
-    stub2 = tmp_path / "stub2.pyi"
-    stub2.write_text("from .mod import *\n")
-    with pytest.raises(ValueError, match=r".*does not support star import"):
-        lazy.attach_stub("name", str(stub2))
+
+@pytest.mark.parametrize("module", [".mod", "."])
+def test_stub_star_import(tmp_path, module):
+    stub = tmp_path / "stub.pyi"
+    statement = f"from {module} import *"
+    stub.write_text(statement)
+    with pytest.raises(ValueError, match="does not support star import") as exc:
+        lazy.attach_stub("name", str(stub))
+    assert statement in str(exc.value)
 
 
 def test_require_kwarg():

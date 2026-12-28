@@ -256,13 +256,24 @@ def load(fullname, *, require=None, error_on_import=False, suppress_warning=Fals
             warnings.warn(msg, RuntimeWarning)
 
         spec = None
+        spec_error = None
 
         if not have_module:
-            spec = importlib.util.find_spec(fullname)
+            try:
+                spec = importlib.util.find_spec(fullname)
+            except ModuleNotFoundError as exc:
+                # Finding a dotted module imports its parent. Delay missing
+                # parents, but do not hide unrelated failures in their code.
+                if error_on_import or not (
+                    exc.name
+                    and (exc.name == fullname or fullname.startswith(f"{exc.name}."))
+                ):
+                    raise
+                spec_error = str(exc)
             have_module = spec is not None
 
         if not have_module:
-            not_found_message = f"No module named '{fullname}'"
+            not_found_message = spec_error or f"No module named '{fullname}'"
         elif require is not None:
             try:
                 have_module = _check_requirement(require)

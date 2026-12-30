@@ -241,6 +241,29 @@ def test_stub_loading_errors(tmp_path):
         lazy.attach_stub("name", str(stub2))
 
 
+@pytest.mark.parametrize(
+    ("contents", "name"),
+    [
+        pytest.param(
+            b"\xef\xbb\xbffrom .submod import public\n", "public", id="utf8-bom"
+        ),
+        pytest.param(
+            b"# coding: latin-1\nfrom .submod import caf\xe9\n",
+            "café",
+            id="coding-cookie",
+        ),
+    ],
+)
+def test_stub_source_encodings(tmp_path, contents, name):
+    stub = tmp_path / "stub.pyi"
+    stub.write_bytes(contents)
+
+    _, get_dir, exported = lazy.attach_stub("package_name", str(stub))
+
+    assert exported == [name]
+    assert get_dir() == [name]
+
+
 def test_require_kwarg():
     # Test with a module that definitely exists, behavior hinges on requirement
     with mock.patch("importlib.metadata.version") as version:
